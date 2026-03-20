@@ -1,0 +1,16 @@
+# The original scanned PDF is too large for git (820 MB)
+*.pdf
+
+# Temporary OCR working files
+/tmp/
+**/tohoku_imgs/
+**/__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# SQLite journal files
+*.db-journal
+*.db-shm
+*.db-wal
