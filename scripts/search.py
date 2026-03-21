@@ -3,12 +3,12 @@
 Search the Tohoku Catalogue database.
 
 Usage:
-  python3 search.py <query>              # search Sanskrit, Japanese, Tibetan, cross-refs
+  python3 search.py <query>              # search Sanskrit, Tibetan, Japanese, cross-refs
   python3 search.py 176                  # look up by Tohoku number
   python3 search.py "Vimalakīrti"        # search Sanskrit titles
   python3 search.py "維摩"               # search Japanese/Chinese titles
-  python3 search.py "dri-ma-med"        # search Tibetan Wylie transliterations
-  python3 search.py --section RGYUD     # list entries in a section
+  python3 search.py "dri-ma-med"         # search Tibetan Wylie transliterations
+  python3 search.py --section RGYUD      # list entries in a section
 
 Options:
   --section TEXT   Filter by section (BKAH-HGYUR, MDO-SDE, RGYUD, ...)
@@ -43,18 +43,20 @@ def fmt_entry(row, cols, full=False):
         f"  Section:    {d.get('section','')}",
         f"  Folio:      {d.get('folio','')}",
     ]
-    if d.get('sanskrit'):
-        lines.append(f"  Sanskrit:   {d['sanskrit']}")
+    if d.get('tibetan'):
+        lines.append(f"  Tibetan ①:  {d['tibetan'][:120]}")
     if d.get('tibetan_wyl'):
-        lines.append(f"  Tibetan:    {d['tibetan_wyl']}")
+        lines.append(f"  Wylie   ②:  {d['tibetan_wyl'][:100]}")
     if d.get('japanese'):
-        lines.append(f"  Japanese:   {d['japanese']}")
-    if d.get('translators'):
-        lines.append(f"  Translators:{d['translators']}")
-    if d.get('revisers'):
-        lines.append(f"  Revisers:   {d['revisers']}")
+        lines.append(f"  Japanese③:  {d['japanese'][:100]}")
+    if d.get('sanskrit'):
+        lines.append(f"  Sanskrit④:  {d['sanskrit']}")
     if d.get('cross_refs'):
-        lines.append(f"  Cross-refs: {d['cross_refs']}")
+        lines.append(f"  Cross-ref⑤: {d['cross_refs']}")
+    if d.get('translators'):
+        lines.append(f"  Translator: {d['translators']}")
+    if d.get('revisers'):
+        lines.append(f"  Revisor:    {d['revisers']}")
     if full and d.get('raw_block'):
         lines.append("  --- Raw OCR block ---")
         for ln in d['raw_block'].splitlines()[:30]:
@@ -76,14 +78,34 @@ def main():
 
     conn = sqlite3.connect(db)
 
-    # Detect available columns (schema may vary between Tesseract and Vision builds)
-    new_fields = has_column(conn, 'entries', 'tibetan_wyl')
-    if new_fields:
-        select = "tohoku_no, section, folio, sanskrit, tibetan_wyl, japanese, translators, revisers, cross_refs, raw_block"
-        cols   = ["tohoku_no","section","folio","sanskrit","tibetan_wyl","japanese","translators","revisers","cross_refs","raw_block"]
+    # Detect schema version
+    has_tibetan     = has_column(conn, 'entries', 'tibetan')
+    has_tibetan_wyl = has_column(conn, 'entries', 'tibetan_wyl')
+    has_cross_refs  = has_column(conn, 'entries', 'cross_refs')
+
+    if has_tibetan and has_tibetan_wyl:
+        # Current full schema (marker-aware build)
+        select = ("tohoku_no, section, folio, tibetan, tibetan_wyl, japanese, "
+                  "sanskrit, cross_refs, translators, revisers, raw_block")
+        cols   = ["tohoku_no", "section", "folio", "tibetan", "tibetan_wyl",
+                  "japanese", "sanskrit", "cross_refs", "translators", "revisers", "raw_block"]
+        search_fields = "(tibetan LIKE ? OR tibetan_wyl LIKE ? OR japanese LIKE ? OR sanskrit LIKE ? OR cross_refs LIKE ? OR raw_block LIKE ?)"
+        search_count  = 6
+    elif has_tibetan_wyl:
+        # Previous Vision OCR schema (no tibetan column)
+        select = ("tohoku_no, section, folio, tibetan_wyl, japanese, "
+                  "sanskrit, translators, revisers, cross_refs, raw_block")
+        cols   = ["tohoku_no", "section", "folio", "tibetan_wyl", "japanese",
+                  "sanskrit", "translators", "revisers", "cross_refs", "raw_block"]
+        search_fields = "(tibetan_wyl LIKE ? OR japanese LIKE ? OR sanskrit LIKE ? OR cross_refs LIKE ? OR raw_block LIKE ?)"
+        search_count  = 5
     else:
+        # Legacy Tesseract schema
         select = "tohoku_no, section, folio, sanskrit, translators, revisers, cross_refs, raw_block"
-        cols   = ["tohoku_no","section","folio","sanskrit","translators","revisers","cross_refs","raw_block"]
+        cols   = ["tohoku_no", "section", "folio", "sanskrit", "translators",
+                  "revisers", "cross_refs", "raw_block"]
+        search_fields = "(sanskrit LIKE ? OR cross_refs LIKE ? OR raw_block LIKE ?)"
+        search_count  = 3
 
     cur        = conn.cursor()
     conditions = []
@@ -95,15 +117,8 @@ def main():
             params.append(int(args.query.strip()))
         else:
             q = f"%{args.query.strip()}%"
-            if new_fields:
-                conditions.append(
-                    "(sanskrit LIKE ? OR tibetan_wyl LIKE ? OR japanese LIKE ?"
-                    " OR cross_refs LIKE ? OR raw_block LIKE ?)"
-                )
-                params.extend([q, q, q, q, q])
-            else:
-                conditions.append("(sanskrit LIKE ? OR cross_refs LIKE ? OR raw_block LIKE ?)")
-                params.extend([q, q, q])
+            conditions.append(search_fields)
+            params.extend([q] * search_count)
 
     if args.section:
         conditions.append("section LIKE ?")

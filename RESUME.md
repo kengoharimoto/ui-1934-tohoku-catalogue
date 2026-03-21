@@ -25,29 +25,52 @@ git push
 
 ---
 
-## Database Stats (Google Vision OCR — current)
+## Database Stats (field-marker aware parser — current)
 
 ```
 Total entries:           4,113  (out of ~4,569 in catalog — ~90% extraction rate)
-With Sanskrit titles:    1,267  (30%)
-With Tibetan Wylie:      1,210  (29%)  ← new field vs Tesseract baseline
-With Japanese/Chinese:   1,909  (46%)  ← new field vs Tesseract baseline
-With folio numbers:      3,260  (79%)
-With translators:        1,157  (28%)
+① Tibetan script:        3,985  (96%)   ← NEW field vs previous build
+② Tibetan (Wylie):       1,332  (32%)
+③ Japanese/Chinese:      2,342  (56%)
+④ Sanskrit titles:       1,538  (37%)
+⑤ Cross-references:      2,177  (52%)   ← NEW field vs previous build
+   Folio numbers:         3,260  (79%)
+⑦ Translators:           1,567  (38%)
+⑧ Revisers:                163   (4%)
 ```
 
-Compared to the earlier Tesseract baseline:
+Compared to earlier builds:
 ```
-                   Tesseract    Vision
-Total entries:     3,993        4,113  (+120)
-Sanskrit:          1,208        1,267  (+59)
-Folio:             1,979        3,260  (+1,281)
-Tibetan Wylie:       —          1,210  (new)
-Japanese/Chinese:    —          1,909  (new)
+                   Tesseract    Vision v1    Vision v2 (current)
+Total entries:     3,993        4,113        4,113
+① Tibetan script:    —            —          3,985  (NEW)
+② Wylie:           1,208        1,210        1,332
+③ Japanese:            —        1,909        2,342
+④ Sanskrit:        1,208        1,267        1,538
+⑤ Cross-refs:          —            —        2,177  (NEW)
+   Folio:          1,979        3,260        3,260
+⑦ Translators:       —         1,157        1,567
 ```
 
-The remaining ~450 unextracted entries are mostly due to OCR noise in entry-number
-regions. The `raw_block` field provides full-text fallback search for these.
+---
+
+## Database Schema (current — 11 columns)
+
+```sql
+CREATE TABLE entries (
+    tohoku_no    INTEGER PRIMARY KEY,   -- Derge / Tohoku number
+    section      TEXT,                  -- e.g. MDO-SDE, RGYUD, BKAH-HGYUR
+    folio        TEXT,                  -- e.g. "Ma.175a'—239b"
+    tibetan      TEXT,                  -- ① Tibetan script title
+    tibetan_wyl  TEXT,                  -- ② Wylie/Roman transliteration
+    japanese     TEXT,                  -- ③ Japanese/Chinese title
+    sanskrit     TEXT,                  -- ④ Sanskrit title (IAST)
+    cross_refs   TEXT,                  -- ⑤ Cross-refs incl. Taisho numbers
+    translators  TEXT,                  -- ⑦ Translator names
+    revisers     TEXT,                  -- ⑧ Reviser names
+    raw_block    TEXT                   -- full OCR text (fallback search)
+);
+```
 
 ---
 
@@ -57,17 +80,17 @@ regions. The `raw_block` field provides full-text fallback search for these.
 tohoku catalog/
 ├── Ui et al 1934 Tohoku Catalogue.pdf      ← original 820 MB PDF (gitignored)
 ├── Ui_1934_200dpi_gray_q40.pdf             ← 220 MB compressed version
-├── Ui_1934_200dpi_gray_q40_OCR/            ← Google Vision JSON output (43 files)
+├── Ui_1934_200dpi_gray_q40_OCR/            ← Google Vision JSON output (43 files, gitignored)
 │   ├── output-1-to-20.json
 │   └── ...
 ├── .git/                                   ← git repo
 ├── tohoku_ocr_pages/                       ← OCR text, one file per page (851 files)
 ├── scripts/
 │   ├── ocr_fast.py                         ← legacy Tesseract OCR runner
-│   ├── parse_and_build_db.py               ← Vision-native parser (bounding-box aware)
+│   ├── parse_and_build_db.py               ← field-marker aware parser (Vision JSON)
 │   └── search.py                           ← command-line search tool
 ├── tohoku_catalogue.db                     ← SQLite database
-├── tohoku_catalogue.csv                    ← CSV export
+├── tohoku_catalogue.csv                    ← CSV export (10 data columns)
 └── RESUME.md                               ← this file
 ```
 
@@ -80,12 +103,12 @@ tohoku catalog/
 python3 scripts/search.py 176
 
 # Search by Sanskrit title (partial match, IAST)
-python3 scripts/search.py "Vimalakīrti"
-python3 scripts/search.py "Prajnaparamita"
+python3 scripts/search.py "Vimalakirt"
+python3 scripts/search.py "Prajn"
 
 # Search by Japanese/Chinese title
 python3 scripts/search.py "維摩"
-python3 scripts/search.py "般若波羅蜜"
+python3 scripts/search.py "般若"
 
 # Search by Tibetan Wylie transliteration
 python3 scripts/search.py "dri-ma-med"
@@ -97,8 +120,8 @@ python3 scripts/search.py "Vajra" --section RGYUD
 python3 scripts/search.py 176 --full
 ```
 
-Database columns: `tohoku_no`, `section`, `folio`, `sanskrit`, `tibetan_wyl`,
-`japanese`, `translators`, `revisers`, `cross_refs`, `raw_block`
+Database columns: `tohoku_no`, `section`, `folio`, `tibetan`, `tibetan_wyl`,
+`japanese`, `sanskrit`, `cross_refs`, `translators`, `revisers`, `raw_block`
 
 ---
 
@@ -109,13 +132,21 @@ Database columns: `tohoku_no`, `section`, `folio`, `sanskrit`, `tibetan_wyl`,
   `parse_and_build_db.py` already handles this with `shutil.copy2()` at the end
 - **Git push from VM is blocked** — VM has no outbound HTTPS to GitHub;
   push from your Mac Terminal instead (the `.git/` is in this folder)
-- **Vision OCR parser uses bounding boxes** — the column split threshold is
-  `COL_SPLIT = 0.48` (normalised x). Blocks with centre-x < 0.48 → left column,
-  ≥ 0.48 → right column. This is set in `parse_and_build_db.py`.
+- **Field-marker extraction**: The parser uses the catalog's circled-digit markers
+  (①②③④⑤⑦⑧) as primary field anchors. Vision OCR renders these as either:
+  (a) actual Unicode circled digits in a content block, OR
+  (b) plain ASCII digits in very narrow standalone blocks (x_width < 0.06)
+  The parser detects both forms and routes subsequent content to the correct field.
+  Heuristic fallback (content-type detection) fills any fields that markers missed.
+- **Column split** — `COL_SPLIT = 0.48` (normalised x). Blocks with centre-x < 0.48
+  → left column, ≥ 0.48 → right column.
+- **Vision OCR spacing** — Word-by-word output inserts spaces between tokens:
+  `[ Ka . 1b ' — 311a ]` instead of `[Ka.1b'—311a]`. Folio regex uses `\s*` between
+  all tokens.
+- **Folio format** — `Ka.1b'—311a` after normalisation.
+- **Known limitations**: A small number of entries have field-marker misassignments
+  when Vision OCR confuses similar-looking circled digits (e.g., ② vs ③). Post-
+  processing sanity checks correct the most common cases (CJK in Wylie field,
+  Sanskrit in Japanese field, translator in Sanskrit field).
 - **Vision OCR JSON files** — located in `Ui_1934_200dpi_gray_q40_OCR/` (43 JSON
-  files, ~20 pages each). The parser reads these directly; `tohoku_ocr_pages/`
-  contains the extracted plain-text versions (for the text-based search fallback).
-- **Folio format** — Vision OCR adds spaces between tokens, e.g. `[ Ka . 1b ' — 311a ]`.
-  The folio regex normalises these to `Ka.1b'—311a`.
-- **Sanskrit spacing** — Vision OCR separates hyphen-joined words with spaces
-  (e.g. `Arya - Vimalakirtinirdesa`). This is cosmetic; search works correctly.
+  files, ~20 pages each). The parser reads these directly.
