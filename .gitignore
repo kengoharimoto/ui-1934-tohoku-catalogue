@@ -14,3 +14,7 @@
 *.db-journal
 *.db-shm
 *.db-wal
+
+# Google Vision OCR raw JSON output (keep locally only — large files)
+Ui_1934_200dpi_gray_q40_OCR/
+Ui et al 1934 Tohoku Catalogue_OCR/
