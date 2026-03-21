@@ -10,14 +10,14 @@ The Tohoku numbers in this catalogue are the standard reference numbers for text
 
 | File | Description |
 |------|-------------|
-| `tohoku_catalogue.db` | SQLite database — 3,993 entries |
+| `tohoku_catalogue.db` | SQLite database — 4,113 entries |
 | `tohoku_catalogue.csv` | Same data as CSV |
 | `tohoku_ocr_pages/` | Raw OCR text, one file per page (851 pages) |
 | `scripts/search.py` | Command-line search tool |
-| `scripts/parse_and_build_db.py` | Parser — rebuild DB from OCR text |
-| `scripts/ocr_fast.py` | OCR runner — re-run if OCR pages are missing |
+| `scripts/list_sanskrit.py` | Print all entries with Sanskrit titles |
+| `scripts/parse_and_build_db.py` | Parser — rebuild DB from Vision OCR JSON |
 
-The original PDF (`Ui et al 1934 Tohoku Catalogue.pdf`, 820 MB) is **not** included due to file size. Place it in this folder to regenerate OCR pages.
+The original PDF (`Ui et al 1934 Tohoku Catalogue.pdf`, 820 MB) is **not** included due to file size. The database was built from a 220 MB compressed version of the PDF processed with the Google Cloud Vision API.
 
 ---
 
@@ -27,14 +27,26 @@ The original PDF (`Ui et al 1934 Tohoku Catalogue.pdf`, 820 MB) is **not** inclu
 |--------|-------------|
 | `tohoku_no` | Tohoku / Derge catalogue number (1–4569) |
 | `section` | Catalogue section (BKAH-HGYUR, MDO-SDE, RGYUD, etc.) |
-| `folio` | Derge edition volume and folio (e.g. `Ba. 10b'—22b'`) |
-| `sanskrit` | Sanskrit title (Roman script, OCR quality varies) |
-| `translators` | Translator names |
-| `revisers` | Reviser names |
-| `cross_refs` | Cross-references to Nanjio, Kangyur (K.), and other catalogues |
-| `raw_block` | Full OCR text block for that entry (useful for fallback search) |
+| `folio` | Derge edition volume and folio (e.g. `Ma.175a'—239b`) |
+| `tibetan` | ① Tibetan script title |
+| `tibetan_wyl` | ② Wylie/Roman transliteration of the Tibetan title |
+| `japanese` | ③ Japanese/Chinese title |
+| `sanskrit` | ④ Sanskrit title (IAST, OCR quality varies) |
+| `cross_refs` | ⑤ Cross-references to Taisho Tripiṭaka, Nanjio, Kangyur (K.), etc. |
+| `translators` | ⑦ Tibetan translator names |
+| `revisers` | ⑧ Reviser names |
+| `raw_block` | Full OCR text for that entry (useful for fallback search) |
 
-**Coverage:** ~87% of entries extracted; ~30% have parsed Sanskrit titles. Many more have Sanskrit text in `raw_block` that can be found via full-text search.
+**Coverage:**
+
+| Field | Entries | % |
+|-------|---------|---|
+| ① Tibetan script | 3,985 | 96% |
+| ③ Japanese/Chinese | 2,342 | 56% |
+| ⑤ Cross-references | 2,177 | 52% |
+| ④ Sanskrit | 1,538 | 37% |
+| ⑦ Translators | 1,567 | 38% |
+| Folio | 3,260 | 79% |
 
 ---
 
@@ -46,17 +58,24 @@ The original PDF (`Ui et al 1934 Tohoku Catalogue.pdf`, 820 MB) is **not** inclu
 # Look up by Tohoku number
 python3 scripts/search.py 176
 
-# Search Sanskrit title
-python3 scripts/search.py "Vimalakirtinirdesa"
+# Search Sanskrit title (partial match)
+python3 scripts/search.py "Vimalakirt"
 
-# Search by translator
-python3 scripts/search.py "Jinamitra"
+# Search Japanese/Chinese title
+python3 scripts/search.py "般若"
+
+# Search Tibetan Wylie transliteration
+python3 scripts/search.py "dri-ma-med"
 
 # Filter by section
-python3 scripts/search.py --section RGYUD --limit 50
+python3 scripts/search.py "Vajra" --section RGYUD --limit 50
 
 # Show full OCR block for an entry
-python3 scripts/search.py 417 --full
+python3 scripts/search.py 176 --full
+
+# List all entries with Sanskrit titles
+python3 scripts/list_sanskrit.py
+python3 scripts/list_sanskrit.py > sanskrit_titles.txt
 ```
 
 ### Python / SQLite
@@ -74,45 +93,54 @@ cur.execute("""
 """)
 print(cur.fetchall())
 
-# Look up by number
-cur.execute("SELECT * FROM entries WHERE tohoku_no = 176")
+# Look up by Tohoku number
+cur.execute("SELECT tohoku_no, tibetan, sanskrit, folio FROM entries WHERE tohoku_no = 176")
 print(cur.fetchone())
+
+# All entries with a Japanese/Chinese title in a given section
+cur.execute("""
+    SELECT tohoku_no, japanese, sanskrit
+    FROM entries
+    WHERE section = 'MDO-SDE' AND japanese != ''
+""")
 ```
 
 ---
 
 ## How It Was Built
 
-The original catalogue is a scanned PDF with no embedded text. The database was built by:
+The original catalogue is a scanned PDF with no embedded text. The database was built in two stages:
 
-1. **Extracting** page images with `pdfimages` (native 300 DPI JPEG, ~8 seconds)
-2. **OCR** with Tesseract 4 (parallel, ~30 min for all 851 pages)
-3. **Parsing** the OCR output — accounting for the two-column layout, hyphenated Sanskrit titles, and OCR artefacts
+**1. OCR — Google Cloud Vision API**
 
-All OCR page texts are stored in `tohoku_ocr_pages/` so the database can be rebuilt or improved without re-running OCR.
+A 220 MB compressed grayscale version of the PDF was processed with the Vision API's `document_text_detection` mode, which returns structured bounding-box data for every text block on each page. This produces much higher quality results than Tesseract, particularly for mixed-script pages containing Tibetan, Japanese/Chinese, and IAST-diacriticised Sanskrit.
+
+The output is stored as 43 JSON batch files in `Ui_1934_200dpi_gray_q40_OCR/` (not included in the repo due to size).
+
+**2. Parsing — field-marker aware extraction**
+
+The catalogue uses circled digits (①②③④⑤⑦⑧) as field markers for each entry. The parser (`scripts/parse_and_build_db.py`):
+
+- Uses the Vision API bounding-box x-coordinates to split the two-column layout (threshold x = 0.48)
+- Detects field-marker blocks — either Unicode circled digits embedded in content, or plain ASCII digits in very narrow standalone blocks — and routes subsequent content to the correct field
+- Falls back to content-type heuristics (Tibetan Unicode range, CJK character count, IAST prefix matching) for entries where markers are absent or ambiguous in the OCR
 
 ### Rebuilding the database
 
+Requires the Vision OCR JSON files in `Ui_1934_200dpi_gray_q40_OCR/`:
+
 ```bash
 python3 scripts/parse_and_build_db.py
-```
-
-### Re-running OCR (if OCR pages are missing)
-
-Place the original PDF in this folder, then:
-
-```bash
-python3 scripts/ocr_fast.py
 ```
 
 ---
 
 ## Known Limitations
 
-- **Two-column layout**: The OCR interleaves both columns line by line. Sanskrit titles are assigned to entries using a column-aware heuristic, but occasional off-by-one errors within a page are possible.
-- **OCR errors in diacritics**: Sanskrit diacritics (ā, ī, ṃ, ñ, ṭ, etc.) are often garbled. Searching for simplified forms (e.g. `Prajna` instead of `Prajñā`) is recommended.
-- **Tibetan script and Japanese/Chinese**: These are garbled in OCR and not parsed as structured fields.
-- **Coverage**: ~575 entries are missing, mainly due to OCR errors in entry-number detection or cross-reference misidentification.
+- **OCR errors in diacritics**: Sanskrit IAST diacritics (ā, ī, ṃ, ñ, ṭ, etc.) are sometimes garbled. Searching without diacritics (e.g. `Prajna` instead of `Prajñā`) is recommended.
+- **Field-marker misreads**: A small number of entries have fields in the wrong column because the Vision API occasionally misreads similar-looking circled digits (e.g. ② vs ③). Post-processing sanity checks correct the most common cases.
+- **Tibetan OCR**: The Tibetan script titles (field ①) are included as-is from the OCR output. Quality is generally good but individual characters may be misread.
+- **Coverage**: ~456 entries are not extracted, mainly due to OCR errors in entry-number detection.
 
 ---
 
@@ -120,7 +148,7 @@ python3 scripts/ocr_fast.py
 
 Ui, H., Suzuki, M., Kanakura, Y., & Tada, T. (1934). *A Complete Catalogue of the Tibetan Buddhist Canons (Bkaḥ-ḥgyur and Bstan-ḥgyur)*. Sendai: Tōhoku Imperial University.
 
-This database was generated programmatically from the scanned PDF using OCR and is provided as a research tool. Errors should be verified against the original catalogue.
+This database was generated programmatically from the scanned PDF using the Google Cloud Vision API and is provided as a research tool. Errors should be verified against the original catalogue.
 
 ---
 
