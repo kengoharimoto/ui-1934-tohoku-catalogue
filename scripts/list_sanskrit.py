@@ -22,10 +22,10 @@ if not DB_TMP.exists():
 conn = sqlite3.connect(DB_TMP)
 cur = conn.cursor()
 cur.execute("""
-    SELECT tohoku_no, section, raw_block
+    SELECT tohoku_no, section, sanskrit
     FROM entries
-    WHERE raw_block != ''
-    ORDER BY tohoku_no
+    WHERE sanskrit != ''
+    ORDER BY sanskrit
 """)
 rows = cur.fetchall()
 conn.close()

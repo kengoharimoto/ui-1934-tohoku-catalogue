@@ -13,6 +13,7 @@ searchable SQLite database + CSV, mapping Sanskrit titles ↔ Derge/Tohoku numbe
 | OCR — Google Vision API | **DONE** — 851 pages in `Ui_1934_200dpi_gray_q40_OCR/` |
 | OCR text pages | **DONE** — extracted to `tohoku_ocr_pages/` |
 | Database build | **DONE** — 4,113 entries; see stats below |
+| Sanskrit index patch | **DONE** — `scripts/index_extract.py`; Sanskrit coverage 37% → 63% |
 | CSV export | **DONE** — `tohoku_catalogue.csv` |
 | Git repo | **DONE** — remote = `github.com/kengoharimoto/ui-1934-tohoku-catalogue` |
 | GitHub push | **DONE** — published |
@@ -32,7 +33,7 @@ Total entries:           4,113  (out of ~4,569 in catalog — ~90% extraction ra
 ① Tibetan script:        3,985  (96%)   ← NEW field vs previous build
 ② Tibetan (Wylie):       1,332  (32%)
 ③ Japanese/Chinese:      2,342  (56%)
-④ Sanskrit titles:       1,538  (37%)
+④ Sanskrit titles:       2,609  (63%)   ← patched from catalog index (pages 782–820)
 ⑤ Cross-references:      2,177  (52%)   ← NEW field vs previous build
    Folio numbers:         3,260  (79%)
 ⑦ Translators:           1,567  (38%)
@@ -41,15 +42,15 @@ Total entries:           4,113  (out of ~4,569 in catalog — ~90% extraction ra
 
 Compared to earlier builds:
 ```
-                   Tesseract    Vision v1    Vision v2 (current)
-Total entries:     3,993        4,113        4,113
-① Tibetan script:    —            —          3,985  (NEW)
-② Wylie:           1,208        1,210        1,332
-③ Japanese:            —        1,909        2,342
-④ Sanskrit:        1,208        1,267        1,538
-⑤ Cross-refs:          —            —        2,177  (NEW)
-   Folio:          1,979        3,260        3,260
-⑦ Translators:       —         1,157        1,567
+                   Tesseract    Vision v1    Vision v2    Vision v2 + index
+Total entries:     3,993        4,113        4,113        4,113
+① Tibetan script:    —            —          3,985        3,985
+② Wylie:           1,208        1,210        1,332        1,332
+③ Japanese:            —        1,909        2,342        2,342
+④ Sanskrit:        1,208        1,267        1,538        2,609  (index patch)
+⑤ Cross-refs:          —            —        2,177        2,177
+   Folio:          1,979        3,260        3,260        3,260
+⑦ Translators:       —         1,157        1,567        1,567
 ```
 
 ---
@@ -88,6 +89,8 @@ tohoku catalog/
 ├── scripts/
 │   ├── ocr_fast.py                         ← legacy Tesseract OCR runner
 │   ├── parse_and_build_db.py               ← field-marker aware parser (Vision JSON)
+│   ├── index_extract.py                    ← patch Sanskrit from catalog index pp.782-820
+│   ├── list_sanskrit.py                    ← list all entries with Sanskrit titles
 │   └── search.py                           ← command-line search tool
 ├── tohoku_catalogue.db                     ← SQLite database
 ├── tohoku_catalogue.csv                    ← CSV export (10 data columns)

@@ -16,6 +16,7 @@ The Tohoku numbers in this catalogue are the standard reference numbers for text
 | `scripts/search.py` | Command-line search tool |
 | `scripts/list_sanskrit.py` | Print all entries with Sanskrit titles |
 | `scripts/parse_and_build_db.py` | Parser — rebuild DB from Vision OCR JSON |
+| `scripts/index_extract.py` | Patch Sanskrit titles from catalog index (pages 782–820) |
 
 The original PDF (`Ui et al 1934 Tohoku Catalogue.pdf`, 820 MB) is **not** included due to file size. The database was built from a 220 MB compressed version of the PDF processed with the Google Cloud Vision API.
 
@@ -44,7 +45,7 @@ The original PDF (`Ui et al 1934 Tohoku Catalogue.pdf`, 820 MB) is **not** inclu
 | ① Tibetan script | 3,985 | 96% |
 | ③ Japanese/Chinese | 2,342 | 56% |
 | ⑤ Cross-references | 2,177 | 52% |
-| ④ Sanskrit | 1,538 | 37% |
+| ④ Sanskrit | 2,609 | 63% |
 | ⑦ Translators | 1,567 | 38% |
 | Folio | 3,260 | 79% |
 
