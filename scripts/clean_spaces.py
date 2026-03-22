@@ -110,6 +110,7 @@ CLEANERS = {
     "cross_refs":  clean_generic,
     "translators": clean_generic,
     "revisers":    clean_generic,
+    "raw_block":   clean_tibetan,   # handles both Tibetan-script and CJK spaces
 }
 
 
@@ -126,7 +127,7 @@ def main():
 
     cur.execute(
         "SELECT tohoku_no, tibetan, tibetan_wyl, japanese, sanskrit, "
-        "cross_refs, translators, revisers FROM entries ORDER BY tohoku_no"
+        "cross_refs, translators, revisers, raw_block FROM entries ORDER BY tohoku_no"
     )
     rows = cur.fetchall()
 
@@ -154,6 +155,7 @@ def main():
                 new_vals["cross_refs"],
                 new_vals["translators"],
                 new_vals["revisers"],
+                new_vals["raw_block"],
                 no,
             ))
             if len(samples) < 20:
@@ -177,7 +179,7 @@ def main():
     cur.executemany(
         """UPDATE entries SET
                tibetan=?, tibetan_wyl=?, japanese=?, sanskrit=?,
-               cross_refs=?, translators=?, revisers=?
+               cross_refs=?, translators=?, revisers=?, raw_block=?
            WHERE tohoku_no=?""",
         updates,
     )
