@@ -24,11 +24,13 @@ DB_TMP  = Path("/tmp/tohoku_catalogue.db")
 DB_PATH = CATALOG_DIR / "tohoku_catalogue.db"
 
 def get_db():
-    """Return a path to a readable SQLite DB, copying from workspace if needed."""
-    if DB_TMP.exists():
-        return DB_TMP
+    """Return a path to a readable SQLite DB, copying from workspace if newer."""
     if DB_PATH.exists():
-        shutil.copy2(DB_PATH, DB_TMP)
+        # Always use workspace copy if it is newer than the cached /tmp copy
+        if not DB_TMP.exists() or DB_PATH.stat().st_mtime > DB_TMP.stat().st_mtime:
+            shutil.copy2(DB_PATH, DB_TMP)
+        return DB_TMP
+    if DB_TMP.exists():
         return DB_TMP
     return None
 

@@ -107,9 +107,9 @@ CLEANERS = {
     "tibetan_wyl": clean_generic,
     "japanese":    clean_japanese,
     "sanskrit":    clean_generic,
-    "cross_refs":  clean_generic,
-    "translators": clean_generic,
-    "revisers":    clean_generic,
+    "cross_refs":  clean_japanese,
+    "translators": clean_japanese,
+    "revisers":    clean_japanese,
     "raw_block":   clean_tibetan,   # handles both Tibetan-script and CJK spaces
 }
 
