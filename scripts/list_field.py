@@ -24,7 +24,7 @@ from pathlib import Path
 DB_PATH = Path(__file__).parent.parent / "tohoku_catalogue.db"
 
 FIELDS = ["tibetan", "tibetan_wyl", "japanese", "sanskrit",
-          "cross_refs", "translators", "revisers"]
+          "cross_refs", "translators", "revisers", "raw_block"]
 
 FIELD_LABELS = {
     "tibetan":     "① Tibetan script",
@@ -34,6 +34,7 @@ FIELD_LABELS = {
     "cross_refs":  "⑤ Cross-references",
     "translators": "⑦ Translators",
     "revisers":    "⑧ Revisers",
+    "raw_block":   "   Raw OCR block",
 }
 
 
