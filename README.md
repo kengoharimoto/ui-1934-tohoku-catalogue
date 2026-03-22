@@ -136,12 +136,18 @@ python3 scripts/parse_and_build_db.py
 
 ---
 
-## Known Limitations
+## Data Quality
 
-- **OCR errors in diacritics**: Sanskrit IAST diacritics (ā, ī, ṃ, ñ, ṭ, etc.) are sometimes garbled. Searching without diacritics (e.g. `Prajna` instead of `Prajñā`) is recommended.
-- **Field-marker misreads**: A small number of entries have fields in the wrong column because the Vision API occasionally misreads similar-looking circled digits (e.g. ② vs ③). Post-processing sanity checks correct the most common cases.
-- **Tibetan OCR**: The Tibetan script titles (field ①) are included as-is from the OCR output. Quality is generally good but individual characters may be misread.
-- **Coverage**: ~456 entries are not extracted, mainly due to OCR errors in entry-number detection.
+The data quality is uneven and should be treated as a finding aid rather than a definitive source. The original catalogue is a dense, typographically complex document mixing four scripts on every page — Tibetan, Japanese/Chinese, IAST-diacriticised Sanskrit, and Wylie romanisation — and no OCR pipeline handles that combination reliably. Specific issues:
+
+- **Sanskrit diacritics**: IAST characters (ā, ī, ū, ṃ, ñ, ṭ, ḍ, ś, ṣ, etc.) are frequently garbled, substituted with visually similar characters, or dropped entirely. The Sanskrit index (pages 782–820) was used as a second source to improve 1,293 entries, but roughly 37% of entries still lack a usable Sanskrit title. Searching without diacritics (e.g. `Prajna` instead of `Prajñā`) is recommended.
+- **Tibetan script**: The Tibetan-script titles (field ①) are taken directly from the OCR. Individual characters are sometimes misread, particularly in ligatures and stacked consonants.
+- **Japanese/Chinese**: Chinese character recognition is generally reliable for common characters, but rare or archaic forms used in 1930s Japanese Buddhist scholarship are often garbled. OCR-inserted spaces between characters have been removed in post-processing, but other artefacts remain.
+- **Wylie transliteration**: The romanised Tibetan (field ②) is relatively clean, but long titles are often truncated where the OCR failed to capture the full block.
+- **Field assignment**: The field-marker parser routes content to the correct field in the majority of cases, but misassignments occur — particularly for entries where the Vision API split a single text line into multiple blocks across the column boundary.
+- **Coverage**: ~456 entries (roughly 10%) are missing from the database, mainly due to OCR errors in entry-number detection.
+
+For any scholarly use, data should be verified against the original printed catalogue.
 
 ---
 
