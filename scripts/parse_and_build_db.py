@@ -656,14 +656,15 @@ print(f"\nSQLite: {DB_PATH}")
 with open(CSV_PATH, 'w', newline='', encoding='utf-8') as fh:
     w = csv.writer(fh)
     w.writerow(['tohoku_no', 'section', 'folio', 'tibetan', 'tibetan_wyl',
-                'japanese', 'sanskrit', 'cross_refs', 'translators', 'revisers'])
+                'japanese', 'sanskrit', 'cross_refs', 'translators', 'revisers',
+                'raw_block'])
     for no in sorted(all_entries):
         e = all_entries[no]
         w.writerow([
             e['no'], e['section'], e['folio'],
             e.get('tibetan',''), e.get('tibetan_wyl',''), e.get('japanese',''),
             e.get('sanskrit',''), e.get('cross_refs',''),
-            e['translators'], e['revisers']
+            e['translators'], e['revisers'], e.get('raw_block','')
         ])
 print(f"CSV:    {CSV_PATH}")
 

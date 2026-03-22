@@ -194,13 +194,14 @@ def main():
     cur2  = conn2.cursor()
     cur2.execute(
         "SELECT tohoku_no, section, folio, tibetan, tibetan_wyl, japanese, "
-        "sanskrit, cross_refs, translators, revisers FROM entries ORDER BY tohoku_no"
+        "sanskrit, cross_refs, translators, revisers, raw_block FROM entries ORDER BY tohoku_no"
     )
     csv_rows = cur2.fetchall()
     conn2.close()
 
     fieldnames = ["tohoku_no", "section", "folio", "tibetan", "tibetan_wyl",
-                  "japanese", "sanskrit", "cross_refs", "translators", "revisers"]
+                  "japanese", "sanskrit", "cross_refs", "translators", "revisers",
+                  "raw_block"]
     with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()

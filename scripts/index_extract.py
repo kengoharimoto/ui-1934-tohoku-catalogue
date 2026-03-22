@@ -296,7 +296,7 @@ def main():
     # Detect schema
     cur.execute("PRAGMA table_info(entries)")
     cols = [row[1] for row in cur.fetchall()]
-    data_cols = [c for c in cols if c != 'raw_block']
+    data_cols = cols
     cur.execute(f"SELECT {','.join(data_cols)} FROM entries ORDER BY tohoku_no")
     rows = cur.fetchall()
     conn.close()
