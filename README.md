@@ -15,6 +15,7 @@ The Tohoku numbers in this catalogue are the standard reference numbers for text
 | `tohoku_ocr_pages/` | Raw OCR text, one file per page (851 pages) |
 | `scripts/search.py` | Command-line search tool |
 | `scripts/list_sanskrit.py` | Print all entries with Sanskrit titles |
+| `scripts/list_field.py` | Print all non-empty entries for any field |
 | `scripts/parse_and_build_db.py` | Parser — rebuild DB from Vision OCR JSON |
 | `scripts/index_extract.py` | Patch Sanskrit titles from catalog index (pages 782–820) |
 
@@ -77,6 +78,12 @@ python3 scripts/search.py 176 --full
 # List all entries with Sanskrit titles
 python3 scripts/list_sanskrit.py
 python3 scripts/list_sanskrit.py > sanskrit_titles.txt
+
+# List all non-empty entries for any field
+python3 scripts/list_field.py --fields              # show available fields
+python3 scripts/list_field.py japanese
+python3 scripts/list_field.py translators --section RGYUD
+python3 scripts/list_field.py sanskrit --sort field > sanskrit_sorted.txt
 ```
 
 ### Python / SQLite
